@@ -174,20 +174,24 @@ Uma captura de tela (F2) e um vídeo (F3) feitos assim:
 
 ## Publicar uma versão
 
-`scripts/publish.ps1` gera os pacotes que os jogadores baixam. Ele roda no PowerShell 7
+`scripts/publish.ps1` gera os pacotes que os jogadores baixam. Ele roda no PowerShell 7.4+
 (Windows, Linux ou macOS):
 
-1. Mude a versão em **dois** lugares: `<Version>` em `DiceConquest.csproj` e
-   `GameInfo.Version` (mostrada no menu). O script para se os dois discordarem.
+1. Mude a versão em **dois** lugares: `<Version>` no `DiceConquest.csproj` e
+   `GameInfo.Version` (mostrada no menu). O script para se os dois não baterem.
 2. Rode `./scripts/publish.ps1` na raiz do repositório. Ele roda os testes, publica um build
-   de Release autocontido por sistema (o jogador não precisa do .NET) e compacta cada um em
-   `artifacts/release/<versão>/`, mostrando o SHA-256 de cada zip.
-3. Crie a tag `<versão>` (por exemplo `1.0.0`) no GitHub e anexe os zips à versão. Mantenha
-   as notas de versão curtas.
+   Release autocontido por sistema (o jogador não precisa do .NET) e empacota cada um em
+   `artifacts/release/<versão>/`.
+3. Crie a tag `v<versão>` (por exemplo `v1.1.0`) no GitHub e anexe os pacotes na release.
 
-Os sistemas padrão são `win-x64` e `linux-x64`; escolha outros com
-`-Runtimes win-x64, linux-x64, osx-arm64`. Os builds de Release não incluem as teclas de debug
-(F9/F10). Zips feitos no Windows perdem a permissão de execução do Unix, então quem joga no
-Linux roda `chmod +x DiceConquest` uma vez.
+O padrão são todos os sistemas desktop que o MonoGame suporta: Windows, Linux e macOS, cada um
+em x64 e ARM64. Escolha menos com `-Runtimes win-x64, linux-x64`. Builds Release não têm as
+teclas de debug (F9/F10). Os pacotes de Windows são `.zip`; os de Linux e macOS são `.tar.gz`,
+que guarda a permissão de executar o jogo. O build de macOS não é notarizado pela Apple, então
+na primeira abertura o jogador precisa autorizá-lo nos ajustes de privacidade e segurança do
+sistema.
+
+O script vem da skill e encontra sozinho o projeto, o nome e a versão. As opções `-Web` e
+`-Android` exigem um projeto para a plataforma, que este jogo ainda não tem.
 
 Anterior: [2. Regras e batalha](../02-rules-and-battle/README.pt-BR.md) · Próximo: [4. Campanha e equilíbrio](../04-campaign/README.pt-BR.md)

@@ -10,4 +10,4 @@
 * Sound: `SoundCue` plus synthesis in `AudioService`, played from `MatchScene` event handlers.
 * Icon: `dotnet run scripts/make-icon.cs`.
 * Capture (`Rendering/FrameCapture.cs`): F2 PNG to `Pictures/Dice Conquest/`, F3 silent 60 fps MP4 to `Videos/Dice Conquest/` through ffmpeg on the PATH; messages and the red dot are drawn outside the captured frame.
-* Release: equal versions in `DiceConquest.csproj` and `GameInfo.Version`, then `./scripts/publish.ps1`.
+* Release: equal versions in `DiceConquest.csproj` and `GameInfo.Version`, then `./scripts/publish.ps1` (PowerShell 7.4+, copied unchanged from the skill): tests, then one self-contained package per runtime (Windows `.zip`, Linux and macOS `.tar.gz`, each x64 and ARM64) in `artifacts/release/<version>/`. Tag `v<version>`. `-Web` and `-Android` need platform projects that do not exist yet.

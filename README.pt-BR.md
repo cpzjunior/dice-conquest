@@ -1,7 +1,7 @@
 | 🇺🇸 [en](README.md) | 🇧🇷 [pt-BR](README.pt-BR.md) | 🤖 [ai](README.ai.md) |
 |---|---|---|
 
-# Dice Conquest
+# Dice Conquest: The High Roller’s War
 
 Uma guerra de dados por turnos. Concentre forças, leia as chances, tome as colinas antes do
 rival e derrube os muros da última cidade: só o mapa inteiro vale como vitória. Feito com
@@ -125,7 +125,7 @@ anuláveis e **documentação XML obrigatória** em todo membro público.
 
 ## Publicação
 
-`scripts/publish.ps1` roda os testes e gera um zip autossuficiente por sistema em
+`scripts/publish.ps1` roda os testes e gera um pacote autossuficiente por sistema em
 `artifacts/release/<versão>/` ([detalhes](docs/03-how-to/README.pt-BR.md#publicar-uma-versão)).
 
 ## Contribuição e licença
