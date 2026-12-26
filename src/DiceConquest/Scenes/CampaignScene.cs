@@ -51,7 +51,7 @@ public sealed class CampaignScene : Scene
                 () => Services.Campaign.IsUnlocked(id)));
         }
 
-        _menu.Add(new ButtonItem(() => Text.Get(_resetConfirm > 0f ? "campaign.resetConfirm" : "campaign.reset"), Reset))
+        _menu.Add(new ButtonItem(() => _resetConfirm > 0f ? Services.Hint("campaign.resetConfirm") : Text.Get("campaign.reset"), Reset))
             .Add(new ButtonItem(() => Text.Get("options.back"), GoBack));
         SelectNewestStage();
     }
@@ -64,6 +64,12 @@ public sealed class CampaignScene : Scene
     {
         _resetConfirm = MathF.Max(0f, _resetConfirm - deltaSeconds);
         Services.Backdrop.Update(deltaSeconds);
+
+        // Everything moves to the middle with a finger, to leave the sides to its buttons.
+        var touch = Input.UsingTouch;
+        _menu.CenterX = touch ? 446f : 400f;
+        _menu.Width = touch ? 472f : 660f;
+        _menu.TextScale = touch ? 0.62f : 0.72f;
         _menu.Update(Input, Services.Audio);
     }
 
@@ -79,7 +85,7 @@ public sealed class CampaignScene : Scene
             if (Services.Campaign.IsUnlocked(id))
             {
                 // Drawn, because the fonts have no star character.
-                ScreenDrawing.DrawStarRow(renderer, new Vector2(650f, MenuTop + i * RowHeight + (RowHeight - 8f) / 2f), Services.Campaign.RecordOf(id).Stars, StageCatalog.StarsPerStage, 11f);
+                ScreenDrawing.DrawStarRow(renderer, new Vector2(_menu.CenterX + _menu.Width / 2f - 80f, MenuTop + i * RowHeight + (RowHeight - 8f) / 2f), Services.Campaign.RecordOf(id).Stars, StageCatalog.StarsPerStage, 11f);
             }
         }
 
@@ -90,22 +96,25 @@ public sealed class CampaignScene : Scene
     {
         var theme = renderer.Theme;
         var font = renderer.UiFont;
-        var panel = new Rectangle(790, 112, 440, 532);
+        var panel = Input.UsingTouch ? new Rectangle(696, 112, 374, 532) : new Rectangle(790, 112, 440, 532);
         renderer.FillRect(panel, theme.Panel * 0.88f);
         renderer.DrawRectOutline(panel, theme.Line);
         var center = panel.Center.X;
+
+        // The same lines in a narrower panel, so the texts shrink with it.
+        var fit = panel.Width / 440f;
 
         var index = _menu.SelectedIndex;
         if (index >= StageCatalog.All.Count)
         {
             var key = index == StageCatalog.All.Count ? "campaign.reset.help" : "campaign.help";
-            renderer.DrawWrapped(font, Text.Get(key), center, 150f, PanelTextWidth, theme.TextDim, DescriptionScale);
+            renderer.DrawWrapped(font, Text.Get(key), center, 150f, PanelTextWidth * fit, theme.TextDim, DescriptionScale * fit);
             return;
         }
 
         var stage = StageCatalog.All[index];
-        renderer.DrawWrapped(font, Text.Get($"stage.{stage.Id}"), center, 132f, PanelTextWidth, theme.Accent, NameScale);
-        renderer.DrawWrapped(font, Text.Get($"stage.{stage.Id}.description"), center, 184f, PanelTextWidth, theme.Text, DescriptionScale);
+        renderer.DrawWrapped(font, Text.Get($"stage.{stage.Id}"), center, 132f, PanelTextWidth * fit, theme.Accent, NameScale * fit);
+        renderer.DrawWrapped(font, Text.Get($"stage.{stage.Id}.description"), center, 184f, PanelTextWidth * fit, theme.Text, DescriptionScale * fit);
 
         renderer.DrawText(font, Text.Format("campaign.territories", stage.Setup.Map.Territories), new Vector2(center, 392f), theme.TextDim, TextAlign.Center, 0.62f);
         for (var i = 0; i < stage.Setup.Rivals.Count; i++)

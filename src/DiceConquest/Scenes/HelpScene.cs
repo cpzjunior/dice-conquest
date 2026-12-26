@@ -20,6 +20,7 @@ public sealed class HelpScene : Scene
     private const float Gap = 13f;
 
     private readonly Menu _menu;
+    private readonly IScene _returnTo;
 
     /// <summary>Builds the screen.</summary>
     /// <param name="services">Shared game services.</param>
@@ -27,8 +28,8 @@ public sealed class HelpScene : Scene
     public HelpScene(GameServices services, IScene returnTo)
         : base(services)
     {
-        void GoBack() => Services.Scenes.Switch(returnTo);
-        _menu = new Menu { Top = 650f, Width = 320f, RowHeight = 54f, TextScale = 0.85f, OnBack = GoBack }
+        _returnTo = returnTo;
+        _menu = new Menu { Top = 650f, Width = 320f, RowHeight = 54f, TextScale = 0.85f, OnBack = GoBack, HasButtons = false }
             .Add(new ButtonItem(() => Text.Get("options.back"), GoBack));
     }
 
@@ -36,6 +37,13 @@ public sealed class HelpScene : Scene
     public override void Update(float deltaSeconds)
     {
         Services.Backdrop.Update(deltaSeconds);
+        if (Input.UsingTouch && Input.LeftClicked)
+        {
+            // The rules fill the screen and there is only one thing to do: any tap goes back.
+            GoBack();
+            return;
+        }
+
         _menu.Update(Input, Services.Audio);
     }
 
@@ -50,7 +58,7 @@ public sealed class HelpScene : Scene
         for (var i = 1; i <= Rules; i++)
         {
             DiceArt.Draw(renderer, new Vector2(96f, y + 14f), 26f, 1 + (i - 1) % 6, renderer.Theme.Accent, renderer.Theme.Panel);
-            foreach (var line in Renderer.WrapLines(renderer.UiFont, Text.Get($"help.{i}"), TextWidth, TextScale))
+            foreach (var line in Renderer.WrapLines(renderer.UiFont, RuleText(i), TextWidth, TextScale))
             {
                 renderer.DrawText(renderer.UiFont, line, new Vector2(126f, y), renderer.Theme.Text, TextAlign.Left, TextScale);
                 y += renderer.UiFont.LineSpacing * TextScale;
@@ -61,6 +69,11 @@ public sealed class HelpScene : Scene
 
         _menu.Draw(renderer);
     }
+
+    /// <summary>Rules 2 and 3 say how to give orders, so they change with the device.</summary>
+    private string RuleText(int rule) => rule is 2 or 3 ? Services.Hint($"help.{rule}") : Text.Get($"help.{rule}");
+
+    private void GoBack() => Services.Scenes.Switch(_returnTo);
 
     /// <summary>Height of the rules for a number of wrapped lines; the tests check it in every language.</summary>
     /// <param name="lines">Lines after wrapping.</param>

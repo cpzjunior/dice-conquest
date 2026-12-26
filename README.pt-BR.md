@@ -62,8 +62,16 @@ Clique em uma imagem para abrir o vídeo.
 
 ## Requisitos
 
-- [SDK do .NET 10](https://dotnet.microsoft.com/download)
-- Windows, Linux ou macOS (MonoGame DesktopGL)
+O jogo de desktop só precisa do [.NET 10 SDK](https://dotnet.microsoft.com/download). As outras
+versões são opcionais:
+
+| Versão | Projeto | MonoGame | O que instalar além do .NET |
+|---|---|---|---|
+| Desktop (Windows, Linux, macOS) | `src/DiceConquest` | DesktopGL 3.8.6.1 | Nada |
+| Navegador | `src/DiceConquest.Web` | WebGL2 3.8.7-preview.1 (uma prévia) | Workload `wasm-tools` |
+| Android 9 ou mais novo | `src/DiceConquest.Android` | Android 3.8.6.1 | Workload `android`, Android SDK e um JDK |
+
+Os comandos estão em [Gerar as versões de navegador e Android](docs/03-how-to/README.pt-BR.md#gerar-as-versões-de-navegador-e-android).
 
 ## Executar
 
@@ -77,13 +85,13 @@ A primeira compilação restaura as ferramentas de conteúdo do MonoGame
 
 ## Como jogar
 
-| Ação | Mouse |
-|---|---|
-| Colocar um dado de reforço | Clique esquerdo no seu território |
-| Devolver um dado | Clique direito, antes de atacar |
-| Atacar | Clique esquerdo no seu território e depois em um vizinho destacado |
-| Cancelar a seleção | Clique direito ou clique no mar |
-| Encerrar a etapa ou o turno | O botão amarelo |
+| Ação | Mouse | Toque |
+|---|---|---|
+| Colocar um dado de reforço | Clique esquerdo no seu território | Toque no seu território |
+| Devolver um dado | Clique direito, antes de atacar | O botão -1, antes de atacar |
+| Atacar | Clique esquerdo no seu território e depois em um vizinho destacado | Toque no seu território e duas vezes em um vizinho: o primeiro toque mostra a chance |
+| Cancelar a seleção | Clique direito ou clique no mar | Toque no mar |
+| Encerrar a etapa ou o turno | O botão amarelo | O botão amarelo |
 
 1. O turno começa com 1 dado para cada 2 territórios, de 1 a 5. Dados não colocados são
    perdidos.
@@ -103,7 +111,9 @@ Um território comporta até 6 dados, e uma cidade, até 4. As mesmas regras est
 **Como jogar**.
 
 Os menus também funcionam com o teclado: **W/S** ou as setas mudam a linha, **A/D** ou as setas
-mudam um valor, e **Enter** ou **Espaço** confirma. A partida em si usa só o mouse.
+mudam um valor, e **Enter** ou **Espaço** confirma. A partida em si usa só o mouse ou o dedo. No
+celular, os menus têm um direcional, um **OK** e um **X** (voltar) na tela, e a partida tem um botão
+de pausa.
 
 Atalhos de teclado, nunca obrigatórios: **Esc** pausa ou volta, **F2** salva uma captura de tela
 e **F3** grava um vídeo

@@ -173,7 +173,7 @@ public class LocalizationTests
                 Assert.True(Lines(text.Get($"stage.{stage}"), CampaignScene.PanelTextWidth, CampaignScene.NameScale) == 1, $"{language.Code}: the name of {stage} wraps.");
             }
 
-            foreach (var key in new[] { "turn.reinforce.help", "turn.placed.help", "turn.attack.help", "turn.nothing.help" })
+            foreach (var key in new[] { "turn.reinforce.help", "turn.placed.help", "turn.attack.help", "turn.nothing.help", "turn.reinforce.help.touch", "turn.placed.help.touch", "turn.attack.help.touch" })
             {
                 var lines = Lines(text.Get(key), MatchHud.HintWidth, MatchHud.HintScale);
                 Assert.True(lines <= MatchHud.MaxHintLines, $"{language.Code}: {key} has {lines} lines.");
@@ -184,12 +184,13 @@ public class LocalizationTests
                 Assert.True(Lines(label, MatchHud.ButtonTextWidth, MatchHud.ButtonScale) <= 2, $"{language.Code}: '{label}' does not fit the button.");
             }
 
-            foreach (var key in new[] { "menu.hint", "options.visualEffects.help" })
+            foreach (var key in new[] { "menu.hint", "menu.hint.touch", "options.visualEffects.help" })
             {
                 Assert.True(Lines(text.Get(key), GameInfo.VirtualWidth - 40f, 0.7f) == 1, $"{language.Code}: {key} is wider than the screen.");
             }
 
             var rules = Enumerable.Range(1, HelpScene.Rules).Sum(rule => Lines(text.Get($"help.{rule}"), HelpScene.TextWidth, HelpScene.TextScale));
+            rules += new[] { 2, 3 }.Sum(rule => Math.Max(0, HelpLines(text, $"help.{rule}.touch") - HelpLines(text, $"help.{rule}")));
             Assert.True(HelpScene.ContentHeight(rules, UiLineSpacing) <= HelpScene.AvailableHeight, $"{language.Code}: the rules need {rules} lines.");
         }
     }
@@ -202,6 +203,7 @@ public class LocalizationTests
         var text = LoadLocalizer("en");
 
         Assert.Contains($"1 die for every {rules.TerritoriesPerReinforcement} territories, from {rules.MinReinforcements} to {rules.MaxReinforcements}", text.Get("help.2"));
+        Assert.Contains($"1 die for every {rules.TerritoriesPerReinforcement} territories, from {rules.MinReinforcements} to {rules.MaxReinforcements}", text.Get("help.2.touch"));
         Assert.Contains($"forest +{TerrainInfo.DefenseBonus(Terrain.Forest)}, hills +{TerrainInfo.DefenseBonus(Terrain.Hills)}, mountain +{TerrainInfo.DefenseBonus(Terrain.Mountain)}", text.Get("help.6"));
         Assert.Contains($"+{rules.WallBonus} per level", text.Get("help.7"));
         Assert.Contains($"up to {rules.MaxDice} dice and a city up to {rules.CityMaxDice}", text.Get("help.8"));
@@ -216,6 +218,8 @@ public class LocalizationTests
     private static int Lines(string text, float width, float scale) =>
         Renderer.WrapLines(text, width, line => line.Length * UiCharacterWidth * scale).Count;
 
+    private static int HelpLines(Localizer text, string key) => Lines(text.Get(key), HelpScene.TextWidth, HelpScene.TextScale);
+
     private static string Placeholders(string text) =>
         string.Join(",", Regex.Matches(text, @"\{\d+\}").Select(match => match.Value).OrderBy(value => value));
 }
@@ -226,8 +230,10 @@ public class JsonFileStoreTests : IDisposable
 
     private string FilePath(string name) => Path.Combine(_directory, name);
 
+    private FileSaves Storage() => new(new SaveFolder(_directory, IsTemporary: false));
+
     private JsonFileStore<GameSettings> SettingsStore() =>
-        new(FilePath("settings.json"), settings => settings.Sanitize(LanguageCatalog.Codes));
+        new(Storage(), "settings.json", settings => settings.Sanitize(LanguageCatalog.Codes));
 
     public void Dispose()
     {
@@ -304,9 +310,35 @@ public class JsonFileStoreTests : IDisposable
     }
 
     [Fact]
+    public void Saves_of_version_1_1_still_load()
+    {
+        Directory.CreateDirectory(_directory);
+        File.WriteAllText(FilePath("settings.json"), """
+            {
+              "Language": "pt-BR", "MasterVolume": 80, "MusicVolume": 60, "SfxVolume": 80, "Speed": "Fast",
+              "Fullscreen": true, "Theme": "Sunset", "VisualEffects": true,
+              "QuickPlay": { "Size": "Large", "Rivals": 3, "Skill": "Hard", "MapNumber": 42 }
+            }
+            """);
+        File.WriteAllText(FilePath("campaign.json"), """
+            { "Records": { "GreenValley": { "Stars": 3, "BestRounds": 5, "Wins": 2, "Attempts": 4 } }, "TotalStars": 3 }
+            """);
+
+        var settings = SettingsStore().Load();
+        var campaign = new JsonFileStore<CampaignProgress>(Storage(), "campaign.json", progress => progress.Sanitize()).Load();
+
+        Assert.Equal(BattleSpeed.Fast, settings.Speed);
+        Assert.Equal(ThemeId.Sunset, settings.Theme);
+        Assert.Equal(MapSize.Large, settings.QuickPlay.Size);
+        Assert.Equal(42, settings.QuickPlay.MapNumber);
+        Assert.Equal(3, campaign.TotalStars);
+        Assert.True(campaign.IsUnlocked(StageId.OldForest));
+    }
+
+    [Fact]
     public void Campaign_round_trip()
     {
-        var store = new JsonFileStore<CampaignProgress>(FilePath("campaign.json"), campaign => campaign.Sanitize());
+        var store = new JsonFileStore<CampaignProgress>(Storage(), "campaign.json", campaign => campaign.Sanitize());
         var campaign = new CampaignProgress();
         campaign.Record(StageId.GreenValley, won: true, rounds: 4);
         store.Save(campaign);
@@ -367,7 +399,7 @@ public class SaveFolderTests : IDisposable
     public void Without_any_place_saves_are_temporary_but_still_work()
     {
         var folder = SaveFolder.Choose(new[] { () => string.Empty }, Place("temporary"));
-        var store = new JsonFileStore<GameSettings>(folder.PathOf("settings.json"));
+        var store = new JsonFileStore<GameSettings>(new FileSaves(folder), "settings.json");
 
         store.Save(new GameSettings { MusicVolume = 10 });
 

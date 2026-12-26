@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
+using Microsoft.Xna.Framework.Input.Touch;
 
 namespace DiceConquest.Input;
 
@@ -15,10 +17,28 @@ namespace DiceConquest.Input;
 /// </remarks>
 public sealed class InputState
 {
+    /// <summary>
+    /// Systems also report a finger as a mouse, some of them only after it leaves the screen.
+    /// The mouse is ignored this long after a touch (half a second), or a tap would count twice.
+    /// </summary>
+    private const int MouseSilenceFrames = 30;
+
+    private readonly List<TouchPoint> _touches = new();
     private KeyboardState _keyboard;
     private KeyboardState _previousKeyboard;
     private MouseState _mouse;
     private MouseState _previousMouse;
+    private MouseState _rawMouse;
+    private bool _tapped;
+    private int _framesSinceTouch = MouseSilenceFrames;
+    private bool _phoneBack;
+    private bool _previousPhoneBack;
+
+    /// <summary>Fingers on the screen, in virtual-screen coordinates.</summary>
+    public IReadOnlyList<TouchPoint> Touches => _touches;
+
+    /// <summary>True while the player uses a finger: until the mouse or the keyboard is used.</summary>
+    public bool UsingTouch { get; private set; }
 
     /// <summary>Mouse position in virtual-screen coordinates (1280x720).</summary>
     public Vector2 MousePosition { get; private set; }
@@ -26,8 +46,8 @@ public sealed class InputState
     /// <summary>True if the mouse moved since the previous frame.</summary>
     public bool MouseMoved { get; private set; }
 
-    /// <summary>Left mouse button went down this frame.</summary>
-    public bool LeftClicked =>
+    /// <summary>Left mouse button (or a finger) went down this frame.</summary>
+    public bool LeftClicked => _tapped ||
         _mouse.LeftButton == ButtonState.Pressed && _previousMouse.LeftButton == ButtonState.Released;
 
     /// <summary>Right mouse button went down this frame.</summary>
@@ -47,7 +67,7 @@ public sealed class InputState
     public bool MenuConfirm => Pressed(Keys.Enter) || Pressed(Keys.Space);
 
     /// <summary>Go back, or pause a match: Esc.</summary>
-    public bool Back => Pressed(Keys.Escape);
+    public bool Back => Pressed(Keys.Escape) || (_phoneBack && !_previousPhoneBack);
 
     /// <summary>Debug only: conquer the map at once (F9).</summary>
     public bool DebugForceWin => Pressed(Keys.F9);
@@ -61,6 +81,9 @@ public sealed class InputState
     /// <summary>Start or stop recording a video of the game screen: F3.</summary>
     public bool ToggleRecording => Pressed(Keys.F3);
 
+    /// <summary>Starts in touch mode, on systems where a finger is the usual control.</summary>
+    public void ExpectTouch() => UsingTouch = true;
+
     /// <summary>Reads the devices. Called once per frame, before the scenes update.</summary>
     /// <param name="windowIsActive">False while the window is in the background: input is then ignored.</param>
     /// <param name="screenToVirtual">Converts window pixels to virtual-screen coordinates.</param>
@@ -68,20 +91,81 @@ public sealed class InputState
     {
         _previousKeyboard = _keyboard;
         _previousMouse = _mouse;
+        _previousPhoneBack = _phoneBack;
+        ReadTouches(windowIsActive, screenToVirtual);
 
         if (windowIsActive)
         {
             _keyboard = Keyboard.GetState();
-            _mouse = Mouse.GetState();
+            ReadMouse();
+
+            // The "back" of a phone arrives as a gamepad button. This game has no gamepad controls.
+            _phoneBack = UsingTouch && GamePad.GetState(PlayerIndex.One).IsButtonDown(Buttons.Back);
         }
         else
         {
             _keyboard = default;
+            _phoneBack = false;
         }
 
-        var position = screenToVirtual(_mouse.Position);
+        if (_keyboard.GetPressedKeyCount() > 0)
+        {
+            UsingTouch = false;
+        }
+
+        var position = _touches.Count > 0 ? _touches[0].Position
+            : UsingTouch ? MousePosition
+            : screenToVirtual(_mouse.Position);
         MouseMoved = position != MousePosition;
         MousePosition = position;
+    }
+
+    /// <summary>Reads the fingers. Only the ones that are down matter; a lifted finger just disappears.</summary>
+    private void ReadTouches(bool windowIsActive, Func<Point, Vector2> screenToVirtual)
+    {
+        _touches.Clear();
+        _tapped = false;
+        _framesSinceTouch = Math.Min(_framesSinceTouch + 1, MouseSilenceFrames);
+
+        // Read even in the background, so an old touch does not show up later as a new one.
+        var state = TouchPanel.GetState();
+        if (!windowIsActive)
+        {
+            return;
+        }
+
+        foreach (var touch in state)
+        {
+            if (touch.State is TouchLocationState.Pressed or TouchLocationState.Moved)
+            {
+                var started = touch.State == TouchLocationState.Pressed;
+                _touches.Add(new TouchPoint(touch.Id, started, screenToVirtual(touch.Position.ToPoint())));
+                _tapped |= started && _touches.Count == 1;
+            }
+        }
+
+        if (_touches.Count > 0)
+        {
+            UsingTouch = true;
+            _framesSinceTouch = 0;
+        }
+    }
+
+    /// <summary>Reads the mouse, unless what it reports is really a finger.</summary>
+    private void ReadMouse()
+    {
+        var raw = Mouse.GetState();
+        var changed = raw != _rawMouse;
+        _rawMouse = raw;
+
+        if (_framesSinceTouch < MouseSilenceFrames)
+        {
+            _mouse = default;
+            return;
+        }
+
+        _mouse = raw;
+        UsingTouch &= !changed;
     }
 
     /// <summary>-1, 1 or 0 from two pairs of keys; opposite keys cancel each other.</summary>

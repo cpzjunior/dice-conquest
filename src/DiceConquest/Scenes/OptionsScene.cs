@@ -59,14 +59,19 @@ public sealed class OptionsScene : Scene
                 Enum.GetValues<BattleSpeed>(),
                 () => settings.Speed,
                 Services.SetBattleSpeed,
-                speed => Text.Get($"speed.{speed}")))
-            .Add(new ChoiceItem<bool>(
+                speed => Text.Get($"speed.{speed}")));
+
+        if (services.Platform.HasWindow)
+        {
+            _menu.Add(new ChoiceItem<bool>(
                 () => Text.Get("options.display"),
                 OnOff,
                 () => settings.Fullscreen,
                 Services.SetFullscreen,
-                fullscreen => Text.Get(fullscreen ? "display.fullscreen" : "display.windowed")))
-            .Add(new ChoiceItem<ThemeId>(
+                fullscreen => Text.Get(fullscreen ? "display.fullscreen" : "display.windowed")));
+        }
+
+        _menu.Add(new ChoiceItem<ThemeId>(
                 () => Text.Get("options.theme"),
                 Enum.GetValues<ThemeId>(),
                 () => settings.Theme,
@@ -80,6 +85,9 @@ public sealed class OptionsScene : Scene
     public override void Update(float deltaSeconds)
     {
         Services.Backdrop.Update(deltaSeconds);
+
+        // Narrower with a finger, to leave the sides to its buttons.
+        _menu.Width = Input.UsingTouch ? 860f : 960f;
         _menu.Update(Input, Services.Audio);
     }
 
@@ -95,7 +103,7 @@ public sealed class OptionsScene : Scene
             ScreenDrawing.DrawFooter(renderer, Text.Get("options.visualEffects.help"), 610f);
         }
 
-        ScreenDrawing.DrawFooter(renderer, Text.Get("menu.hint"));
+        ScreenDrawing.DrawFooter(renderer, Services.Hint("menu.hint"));
     }
 
     /// <summary>"On" or "Off" in the current language.</summary>

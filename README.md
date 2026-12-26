@@ -61,8 +61,16 @@ Click an image to open the video.
 
 ## Requirements
 
-- [.NET 10 SDK](https://dotnet.microsoft.com/download)
-- Windows, Linux or macOS (MonoGame DesktopGL)
+The desktop game only needs the [.NET 10 SDK](https://dotnet.microsoft.com/download). The other
+versions are optional:
+
+| Version | Project | MonoGame | Install besides .NET |
+|---|---|---|---|
+| Desktop (Windows, Linux, macOS) | `src/DiceConquest` | DesktopGL 3.8.6.1 | Nothing |
+| Browser | `src/DiceConquest.Web` | WebGL2 3.8.7-preview.1 (a preview) | `wasm-tools` workload |
+| Android 9 or newer | `src/DiceConquest.Android` | Android 3.8.6.1 | `android` workload, Android SDK and a JDK |
+
+The commands are in [Build the browser and Android versions](docs/03-how-to/README.md#build-the-browser-and-android-versions).
 
 ## Run
 
@@ -76,13 +84,13 @@ the fonts.
 
 ## How to play
 
-| Action | Mouse |
-|---|---|
-| Place a reinforcement die | Left click on your territory |
-| Take a die back | Right click, before attacking |
-| Attack | Left click on your territory, then on an outlined neighbor |
-| Cancel the selection | Right click, or click the sea |
-| End the phase or the turn | The yellow button |
+| Action | Mouse | Touch |
+|---|---|---|
+| Place a reinforcement die | Left click on your territory | Tap your territory |
+| Take a die back | Right click, before attacking | The -1 button, before attacking |
+| Attack | Left click on your territory, then on an outlined neighbor | Tap your territory, then a neighbor twice: the first tap shows the odds |
+| Cancel the selection | Right click, or click the sea | Tap the sea |
+| End the phase or the turn | The yellow button | The yellow button |
 
 1. Your turn starts with 1 die for every 2 territories, from 1 to 5. Dice not placed are lost.
 2. Attack as often as you like, from any territory with 2 or more dice.
@@ -101,7 +109,9 @@ A territory holds up to 6 dice and a city up to 4. The same rules are in the gam
 **How to play**.
 
 Menus also work with the keyboard: **W/S** or the arrows change the row, **A/D** or the arrows
-change a value, and **Enter** or **Space** confirms. The match itself uses only the mouse.
+change a value, and **Enter** or **Space** confirms. The match itself uses only the mouse or a
+finger. On a phone, the menus have a directional pad, an **OK** and an **X** (back) on the screen,
+and the match has a pause button.
 
 Keyboard shortcuts, never required: **Esc** pauses or goes back, **F2** saves a screenshot and
 **F3** records a video ([details](docs/03-how-to/README.md#capture-screenshots-and-video)).

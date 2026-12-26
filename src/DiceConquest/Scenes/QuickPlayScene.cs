@@ -46,7 +46,7 @@ public sealed class QuickPlayScene : Scene
         ScreenDrawing.DrawTitle(renderer, Text.Get("menu.quickPlay"), 46f);
         _menu.Draw(renderer);
         renderer.DrawWrapped(renderer.UiFont, Text.Get("quick.help"), 640f, 596f, 1000f, renderer.Theme.TextDim, 0.66f);
-        ScreenDrawing.DrawFooter(renderer, Text.Get("menu.hint"));
+        ScreenDrawing.DrawFooter(renderer, Services.Hint("menu.hint"));
     }
 
     private static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);

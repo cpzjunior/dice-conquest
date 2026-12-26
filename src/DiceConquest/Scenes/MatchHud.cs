@@ -34,17 +34,19 @@ public sealed class MatchHud
     private const float DieSize = 31f;
     private const float DieStep = 35f;
 
+    private readonly GameServices _services;
     private readonly Localizer _text;
     private readonly MatchRequest _request;
     private readonly ConquestMatch _match;
 
     /// <summary>Creates the HUD of a match.</summary>
-    /// <param name="text">Translations.</param>
+    /// <param name="services">Shared game services.</param>
     /// <param name="request">What is being played.</param>
     /// <param name="match">The match to show.</param>
-    public MatchHud(Localizer text, MatchRequest request, ConquestMatch match)
+    public MatchHud(GameServices services, MatchRequest request, ConquestMatch match)
     {
-        _text = text;
+        _services = services;
+        _text = services.Localizer;
         _request = request;
         _match = match;
     }
@@ -104,11 +106,11 @@ public sealed class MatchHud
         var placing = _match.Phase == TurnPhase.Reinforce;
         if (placing)
         {
-            DrawInstruction(renderer, _text.Format("turn.reinforce", _match.Reserve), _text.Get(_match.Reserve > 0 ? "turn.reinforce.help" : "turn.placed.help"));
+            DrawInstruction(renderer, _text.Format("turn.reinforce", _match.Reserve), _services.Hint(_match.Reserve > 0 ? "turn.reinforce.help" : "turn.placed.help"));
         }
         else
         {
-            DrawInstruction(renderer, _text.Get("turn.attack"), _text.Get(nothingLeft ? "turn.nothing.help" : "turn.attack.help"));
+            DrawInstruction(renderer, _text.Get("turn.attack"), nothingLeft ? _text.Get("turn.nothing.help") : _services.Hint("turn.attack.help"));
         }
 
         var callsAttention = nothingLeft || (placing && _match.Reserve == 0);
@@ -186,7 +188,8 @@ public sealed class MatchHud
     /// <param name="mouse">Mouse position.</param>
     /// <param name="territory">Territory under the mouse.</param>
     /// <param name="selected">Attacking territory, or -1.</param>
-    public void DrawTooltip(Renderer renderer, Vector2 mouse, int territory, int selected)
+    /// <param name="above">True to draw it above the position, where a finger does not hide it.</param>
+    public void DrawTooltip(Renderer renderer, Vector2 mouse, int territory, int selected, bool above)
     {
         var theme = renderer.Theme;
         var data = _match.Map.Territories[territory];
@@ -217,6 +220,18 @@ public sealed class MatchHud
         // Beside the cursor, flipped near the edges so it never leaves the screen.
         var x = mouse.X + 22f + width > renderer.Width ? mouse.X - 14f - width : mouse.X + 22f;
         var y = MathF.Min(mouse.Y + 18f, MapLayout.BottomBar - height - 4f);
+        if (above)
+        {
+            x = Math.Clamp(mouse.X - width / 2f, 4f, renderer.Width - width - 4f);
+            y = mouse.Y - height - 56f;
+            if (y < MapLayout.TopBar + 4f)
+            {
+                // No room above: beside the finger.
+                y = MapLayout.TopBar + 4f;
+                x = mouse.X + 60f + width > renderer.Width ? mouse.X - 60f - width : mouse.X + 60f;
+            }
+        }
+
         renderer.FillRect(x - 2f, y - 2f, width + 4f, height + 4f, theme.Line);
         renderer.FillRect(x, y, width, height, theme.Panel);
         for (var i = 0; i < lines.Count; i++)

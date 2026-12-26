@@ -82,7 +82,7 @@ public sealed class MatchScene : Scene
         _rivals = request.Setup.Rivals.Select((profile, index) => new AiPlayer(profile, new Random(unchecked(seed + index + 1)))).ToArray();
         _art = new MapArt(_match.Map);
         _art.Refresh(_match);
-        _hud = new MatchHud(services.Localizer, request, _match);
+        _hud = new MatchHud(services, request, _match);
         _pauseMenu = new Menu { Top = 270f, OnBack = Resume }
             .Add(new ButtonItem(() => Text.Get("pause.resume"), Resume))
             .Add(new ButtonItem(() => Text.Get("pause.restart"), () => Services.Scenes.Switch(new MatchScene(Services, _request))))
@@ -142,10 +142,9 @@ public sealed class MatchScene : Scene
             return;
         }
 
-        if (Input.Back)
+        if (Input.Back || Tapped(TouchLayout.IsOnPause))
         {
-            Services.Audio.Play(SoundCue.MenuBack);
-            _paused = true;
+            Pause();
             return;
         }
 
@@ -175,7 +174,7 @@ public sealed class MatchScene : Scene
     {
         var pulse = 0.5f + 0.5f * MathF.Sin(_time * 5f);
         CollectMarked();
-        _art.DrawGround(renderer, _ended ? MouseCommander.None : _hovered, _rolling?.From ?? _mouse.Selected, _marked, pulse);
+        _art.DrawGround(renderer, _ended ? MouseCommander.None : Pointed(), _rolling?.From ?? _mouse.Selected, _marked, pulse);
         _art.DrawGarrisons(renderer, _match, _popping, _pop);
         _hud.DrawPlayers(renderer);
         _hud.DrawBottomBar(renderer);
@@ -192,10 +191,14 @@ public sealed class MatchScene : Scene
 
         // With an attacker chosen, the odds of a target matter at once.
         var isTarget = _hovered >= 0 && _mouse.Selected != MouseCommander.None && _match.OwnerOf(_hovered) != ConquestMatch.Human;
-        if (_hovered >= 0 && _rolling is null && !_paused && !_ended && (isTarget || _restSeconds >= TooltipSeconds))
+        var asksForOdds = Input.UsingTouch ? _hovered == _mouse.Aimed : isTarget;
+        var rests = _restSeconds >= TooltipSeconds && (!Input.UsingTouch || Input.Touches.Count > 0);
+        if (_hovered >= 0 && _rolling is null && !_paused && !_ended && (asksForOdds || rests))
         {
-            _hud.DrawTooltip(renderer, Input.MousePosition, _hovered, IsHumanTurn ? _mouse.Selected : MouseCommander.None);
+            _hud.DrawTooltip(renderer, Input.MousePosition, _hovered, IsHumanTurn ? _mouse.Selected : MouseCommander.None, above: Input.UsingTouch);
         }
+
+        DrawTouchControls(renderer);
 
         if (GameInfo.IsDebugBuild)
         {
@@ -213,6 +216,48 @@ public sealed class MatchScene : Scene
 
     private void Resume() => _paused = false;
 
+    /// <summary>Opens the pause menu, unless the match is over or already paused.</summary>
+    public void Pause()
+    {
+        if (_paused || _ended)
+        {
+            return;
+        }
+
+        _paused = true;
+        Services.Audio.Play(SoundCue.MenuBack);
+    }
+
+    /// <summary>True on the frame a finger goes down on a button.</summary>
+    /// <param name="isOnButton">Tells if a position is on the button.</param>
+    private bool Tapped(Func<Vector2, bool> isOnButton) =>
+        Input.Touches.Any(touch => touch.Started && isOnButton(touch.Position));
+
+    /// <summary>The territory to light up: under the mouse, or the target a finger has chosen.</summary>
+    private int Pointed() => !Input.UsingTouch || Input.Touches.Count > 0 ? _hovered : _mouse.Aimed;
+
+    /// <summary>The pause button and, while there are dice to take back, the undo button.</summary>
+    private void DrawTouchControls(Renderer renderer)
+    {
+        if (!Input.UsingTouch || _ended)
+        {
+            return;
+        }
+
+        var theme = renderer.Theme;
+        renderer.FillCircle(TouchLayout.Pause, TouchLayout.PauseRadius, theme.Panel);
+        renderer.FillRect(TouchLayout.Pause.X - 12f, TouchLayout.Pause.Y - 13f, 8f, 26f, theme.Text);
+        renderer.FillRect(TouchLayout.Pause.X + 4f, TouchLayout.Pause.Y - 13f, 8f, 26f, theme.Text);
+
+        if (IsHumanTurn && _mouse.CanUndo(_match))
+        {
+            renderer.FillCircle(TouchLayout.Undo, TouchLayout.UndoRadius, theme.Accent);
+            renderer.FillCircle(TouchLayout.Undo, TouchLayout.UndoRadius - 4f, theme.Panel);
+            renderer.DrawTextCentered(renderer.UiFont, "-1", TouchLayout.Undo - new Vector2(16f, 2f), theme.Text, 0.9f);
+            DiceArt.Draw(renderer, TouchLayout.Undo + new Vector2(18f, 0f), 26f, 1, PlayerColors.Of(ConquestMatch.Human), Color.White);
+        }
+    }
+
     private void UpdateHuman()
     {
         if (Input.RightClicked)
@@ -225,6 +270,13 @@ public sealed class MatchScene : Scene
             return;
         }
 
+        if (Tapped(TouchLayout.IsOnUndo) && _mouse.CanUndo(_match))
+        {
+            Services.Audio.Play(SoundCue.MenuBack);
+            Run(_mouse.Undo(_match));
+            return;
+        }
+
         if (TurnButton.Contains(Input.MousePosition.ToPoint()))
         {
             Services.Audio.Play(SoundCue.MenuConfirm);
@@ -234,7 +286,13 @@ public sealed class MatchScene : Scene
         }
 
         var before = _mouse.Selected;
-        Run(_mouse.Click(_match, _hovered));
+        var aimed = _mouse.Aimed;
+        Run(Input.UsingTouch ? _mouse.Tap(_match, _hovered) : _mouse.Click(_match, _hovered));
+        if (_mouse.Aimed != aimed && _mouse.Aimed != MouseCommander.None)
+        {
+            Services.Audio.Play(SoundCue.Select);
+        }
+
         if (_mouse.Selected != before && _mouse.Selected != MouseCommander.None)
         {
             Services.Audio.Play(SoundCue.Select);
@@ -351,7 +409,7 @@ public sealed class MatchScene : Scene
 
     private void OnTurnStarted(TurnStarted turn)
     {
-        _mouse.Clear();
+        _mouse.StartTurn();
         _wait = ThinkSeconds * SpeedFactor;
         if (turn.Player == ConquestMatch.Human)
         {
